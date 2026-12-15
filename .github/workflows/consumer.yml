@@ -19,7 +19,7 @@ jobs:
       contents: read
       actions: read
     env:
-      RPC_URL: ${{ vars.BASE_SEPOLIA_RPC_URL || 'https://sepolia.base.org' }}
+      RPC_URL: ${{ secrets.RPC_URL || vars.RPC_URL || 'https://mainnet.base.org' }}
       OUT: ${{ github.workspace }}/consumer-out
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

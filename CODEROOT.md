@@ -1,7 +1,7 @@
 # Releasing, checking and revoking through CodeRoot
 
 Our demo copy of EAS's contracts is released through CodeRoot. CI deploys `SchemaRegistry` and
-`EAS` to Base Sepolia and attests each contract's runtime code hash on the EAS predeploy, through
+`EAS` to Base mainnet and attests each contract's runtime code hash on the EAS predeploy, through
 the CodeRoot index. A consumer reads a contract's code from the chain and checks its hash is live in
 the index before it calls it. A revoke makes the next check refuse that address.
 
@@ -12,7 +12,7 @@ in the CodeRoot queue, and only CodeRoot attests.
 
 The release is two added files: [`demo/release.sh`](demo/release.sh) and
 [`.github/workflows/release.yml`](.github/workflows/release.yml). Upstream's contracts and build are
-unchanged. The workflow runs by hand or on a tag `v*`, in the `base-sepolia` environment:
+unchanged. The workflow runs by hand or on a tag `v*`, in the `base-mainnet` environment:
 
 | step | key in scope | does |
 |---|---|---|

@@ -19,12 +19,12 @@ jobs:
     if: github.repository == 'coderoot-eth/eas-contracts-demo'
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    environment: base-sepolia
+    environment: base-mainnet
     permissions:
       contents: read
       actions: read
     env:
-      RPC_URL: ${{ vars.BASE_SEPOLIA_RPC_URL || 'https://sepolia.base.org' }}
+      RPC_URL: ${{ secrets.RPC_URL || vars.RPC_URL || 'https://mainnet.base.org' }}
       OUT: ${{ github.workspace }}/release
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
