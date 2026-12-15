@@ -47,6 +47,11 @@ jobs:
           version: v1.8.7
       - run: forge build
 
+      # A key BaseScan refuses would leave deployed code unverified, so it is checked first.
+      - name: Check the BaseScan key
+        env:
+          ETHERSCAN_API_KEY: ${{ secrets.ETHERSCAN_API_KEY }}
+        run: demo/release.sh check-key
       - name: Deploy
         env:
           DEPLOYER_KEY: ${{ secrets.DEPLOYER_KEY }}

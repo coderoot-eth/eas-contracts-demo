@@ -2,6 +2,7 @@
 # Release steps for this demo copy, one step per call, so each key is in scope only for its own step.
 #   deploy   DEPLOYER_KEY: deploys DemoCopyOfSchemaRegistryNotEAS, then DemoCopyOfEASNotEAS pointing at it
 #            (upstream's unchanged contracts under names that say they are a demo copy)
+#   check-key ETHERSCAN_API_KEY: confirms BaseScan accepts the key, before anything is deployed
 #   verify   ETHERSCAN_API_KEY: verifies both sources on BaseScan; the release attests only verified code
 #   attest   ATTESTER_KEY, COMMIT: attests both runtime code hashes, read from the chain, through the
 #            CodeRoot index on the chain's EAS predeploy, in one transaction
@@ -49,6 +50,13 @@ case "${1:-}" in
          {role:"DemoCopyOfSchemaRegistryNotEAS", address:$ra, codeHash:$rh, deployTx:$rt},
          {role:"DemoCopyOfEASNotEAS", address:$ea, codeHash:$eh, deployTx:$et}]}' > "$OUT/deployment.json"
     echo "deployed $REG_NAME $reg_addr, $EAS_NAME $eas_addr"
+    ;;
+
+  check-key)
+    : "${ETHERSCAN_API_KEY:?ETHERSCAN_API_KEY is required}"
+    r=$(curl -sf -m 30 "https://api.etherscan.io/v2/api?chainid=$CHAIN_ID&module=proxy&action=eth_blockNumber&apikey=$ETHERSCAN_API_KEY") || die "BaseScan API unreachable"
+    [[ "$(jq -r '.result // empty' <<<"$r")" =~ ^0x[0-9a-f]+$ ]] || die "BaseScan refused the key: $(jq -r '.result // .message' <<<"$r")"
+    echo "BaseScan accepts the key"
     ;;
 
   verify)
@@ -122,5 +130,5 @@ case "${1:-}" in
     echo "revoked in $(jq -r .transactionHash "$OUT/revoke-receipt.json")"
     ;;
 
-  *) die "usage: release.sh deploy|verify|attest|confirm|record|revoke" ;;
+  *) die "usage: release.sh check-key|deploy|verify|attest|confirm|record|revoke" ;;
 esac
