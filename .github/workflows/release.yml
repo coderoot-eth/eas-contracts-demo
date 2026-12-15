@@ -1,10 +1,10 @@
-# Deploys this demo copy of the contracts to Base Sepolia on a v* tag or by hand, attests both
+# Deploys this demo copy of the contracts to Base on a v* tag or by hand, verifies both on BaseScan, attests both
 # runtime code hashes through the CodeRoot index on the chain's EAS predeploy, confirms the records
 # on chain, and builds the CodeRoot submission in a job that holds no key.
 #
-# Environment `base-sepolia` (main and v* tags only):
-#   secrets  DEPLOYER_KEY, ATTESTER_KEY
-#   vars     CODEROOT_ATTESTER (the attester key's address), BASE_SEPOLIA_RPC_URL (optional)
+# Environment `base-mainnet` (main and v* tags only):
+#   secrets  DEPLOYER_KEY, ATTESTER_KEY, ETHERSCAN_API_KEY (verifies the sources on BaseScan)
+#   vars     CODEROOT_ATTESTER (the attester key's address), RPC_URL (optional, var or secret)
 
 name: release
 
@@ -25,9 +25,9 @@ jobs:
     if: github.repository == 'coderoot-eth/eas-contracts-demo'
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    environment: base-sepolia
+    environment: base-mainnet
     env:
-      RPC_URL: ${{ vars.BASE_SEPOLIA_RPC_URL || 'https://sepolia.base.org' }}
+      RPC_URL: ${{ secrets.RPC_URL || vars.RPC_URL || 'https://mainnet.base.org' }}
       OUT: ${{ github.workspace }}/release-out
       COMMIT: ${{ github.sha }}
       CODEROOT_ATTESTER: ${{ vars.CODEROOT_ATTESTER }}
@@ -47,10 +47,20 @@ jobs:
           version: v1.8.7
       - run: forge build
 
+      # A key BaseScan refuses would leave deployed code unverified, so it is checked first.
+      - name: Check the BaseScan key
+        env:
+          ETHERSCAN_API_KEY: ${{ secrets.ETHERSCAN_API_KEY }}
+        run: demo/release.sh check-key
       - name: Deploy
         env:
           DEPLOYER_KEY: ${{ secrets.DEPLOYER_KEY }}
         run: demo/release.sh deploy
+      # Only verified code is attested: a failed verification stops the release before the attest.
+      - name: Verify on BaseScan
+        env:
+          ETHERSCAN_API_KEY: ${{ secrets.ETHERSCAN_API_KEY }}
+        run: demo/release.sh verify
       # The attester key is in scope for this step only.
       - name: Attest
         env:
@@ -65,13 +75,13 @@ jobs:
         run: |
           r=$OUT/release.json
           {
-            echo "## Demo copy released on Base Sepolia"
+            echo "## Demo copy released on Base"
             echo
             echo "Commit \`$COMMIT\`, attester \`$(jq -r .attester "$r")\`, CodeRoot index \`$(jq -r .index "$r")\`"
             echo
             echo "| contract | address | code hash | record | deploy tx |"
             echo "|---|---|---|---|---|"
-            jq -r '.contracts[] | "| \(.role) | [`\(.address)`](https://sepolia.basescan.org/address/\(.address)) | `\(.codeHash[0:18])…` | [`\(.uid[0:18])…`](https://base-sepolia.easscan.org/attestation/view/\(.uid)) | [tx](https://sepolia.basescan.org/tx/\(.deployTx)) |"' "$r"
+            jq -r '.contracts[] | "| \(.role) | [`\(.address)`](https://basescan.org/address/\(.address)) | `\(.codeHash[0:18])…` | [`\(.uid[0:18])…`](https://base.easscan.org/attestation/view/\(.uid)) | [tx](https://basescan.org/tx/\(.deployTx)) |"' "$r"
           } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
