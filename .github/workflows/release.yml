@@ -1,9 +1,9 @@
-# Deploys this demo copy of the contracts to Base on a v* tag or by hand, attests both
+# Deploys this demo copy of the contracts to Base on a v* tag or by hand, verifies both on BaseScan, attests both
 # runtime code hashes through the CodeRoot index on the chain's EAS predeploy, confirms the records
 # on chain, and builds the CodeRoot submission in a job that holds no key.
 #
 # Environment `base-mainnet` (main and v* tags only):
-#   secrets  DEPLOYER_KEY, ATTESTER_KEY
+#   secrets  DEPLOYER_KEY, ATTESTER_KEY, ETHERSCAN_API_KEY (verifies the sources on BaseScan)
 #   vars     CODEROOT_ATTESTER (the attester key's address), RPC_URL (optional, var or secret)
 
 name: release
@@ -51,6 +51,11 @@ jobs:
         env:
           DEPLOYER_KEY: ${{ secrets.DEPLOYER_KEY }}
         run: demo/release.sh deploy
+      # Only verified code is attested: a failed verification stops the release before the attest.
+      - name: Verify on BaseScan
+        env:
+          ETHERSCAN_API_KEY: ${{ secrets.ETHERSCAN_API_KEY }}
+        run: demo/release.sh verify
       # The attester key is in scope for this step only.
       - name: Attest
         env:

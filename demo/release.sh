@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Release steps for this demo copy, one step per call, so each key is in scope only for its own step.
-#   deploy   DEPLOYER_KEY: deploys SchemaRegistry, then EAS pointing at it
+#   deploy   DEPLOYER_KEY: deploys DemoCopyOfSchemaRegistryNotEAS, then DemoCopyOfEASNotEAS pointing at it
+#            (upstream's unchanged contracts under names that say they are a demo copy)
+#   verify   ETHERSCAN_API_KEY: verifies both sources on BaseScan; the release attests only verified code
 #   attest   ATTESTER_KEY, COMMIT: attests both runtime code hashes, read from the chain, through the
 #            CodeRoot index on the chain's EAS predeploy, in one transaction
 #   confirm  read-only: both code hashes are live in the index for the attester
@@ -17,6 +19,11 @@ mkdir -p "$OUT"
 CHAIN_ID=8453
 PREDEPLOY_EAS=0x4200000000000000000000000000000000000021
 INDEX=${CODEROOT_INDEX:-0xd688A24e388f12a09c81112C1e3e59a718746Cf3}
+# forge verify-contract resolves only files under the project source directory.
+export FOUNDRY_SRC=demo/contracts
+SRC=demo/contracts/DemoCopy.sol
+REG_NAME=DemoCopyOfSchemaRegistryNotEAS
+EAS_NAME=DemoCopyOfEASNotEAS
 ATTESTED_TOPIC=0x8bf46bf4cfd674fa735a3d63ec1c9ad4153f033c290341f3a588b75685141b35
 
 die() { echo "error: $*" >&2; exit 1; }
@@ -30,18 +37,27 @@ case "${1:-}" in
   deploy)
     : "${DEPLOYER_KEY:?DEPLOYER_KEY is required}"
     deployer=$(cast wallet address --private-key "$DEPLOYER_KEY")
-    reg=$(forge create contracts/SchemaRegistry.sol:SchemaRegistry --rpc-url "$RPC_URL" --private-key "$DEPLOYER_KEY" --broadcast --json)
+    reg=$(forge create "$SRC:$REG_NAME" --rpc-url "$RPC_URL" --private-key "$DEPLOYER_KEY" --broadcast --json)
     reg_addr=$(jq -r .deployedTo <<<"$reg")
-    eas=$(forge create contracts/EAS.sol:EAS --rpc-url "$RPC_URL" --private-key "$DEPLOYER_KEY" --broadcast --json --constructor-args "$reg_addr")
+    eas=$(forge create "$SRC:$EAS_NAME" --rpc-url "$RPC_URL" --private-key "$DEPLOYER_KEY" --broadcast --json --constructor-args "$reg_addr")
     eas_addr=$(jq -r .deployedTo <<<"$eas")
     [ "$(cast call "$eas_addr" 'getSchemaRegistry()(address)' --rpc-url "$RPC_URL" | lc)" = "$(echo "$reg_addr" | lc)" ] || die "EAS does not point at the registry"
     jq -n --argjson chainId "$chain" --arg deployer "$deployer" \
       --arg ra "$reg_addr" --arg rh "$(codehash "$reg_addr")" --arg rt "$(jq -r .transactionHash <<<"$reg")" \
       --arg ea "$eas_addr" --arg eh "$(codehash "$eas_addr")" --arg et "$(jq -r .transactionHash <<<"$eas")" \
       '{chainId:$chainId, deployer:$deployer, contracts:[
-         {role:"SchemaRegistry", address:$ra, codeHash:$rh, deployTx:$rt},
-         {role:"EAS", address:$ea, codeHash:$eh, deployTx:$et}]}' > "$OUT/deployment.json"
-    echo "deployed SchemaRegistry $reg_addr, EAS $eas_addr"
+         {role:"DemoCopyOfSchemaRegistryNotEAS", address:$ra, codeHash:$rh, deployTx:$rt},
+         {role:"DemoCopyOfEASNotEAS", address:$ea, codeHash:$eh, deployTx:$et}]}' > "$OUT/deployment.json"
+    echo "deployed $REG_NAME $reg_addr, $EAS_NAME $eas_addr"
+    ;;
+
+  verify)
+    : "${ETHERSCAN_API_KEY:?ETHERSCAN_API_KEY is required}"
+    reg_addr=$(field '.contracts[0].address'); eas_addr=$(field '.contracts[1].address')
+    forge verify-contract "$reg_addr" "$SRC:$REG_NAME" --chain "$CHAIN_ID" --watch
+    forge verify-contract "$eas_addr" "$SRC:$EAS_NAME" --chain "$CHAIN_ID" --watch \
+      --constructor-args "$(cast abi-encode 'constructor(address)' "$reg_addr")"
+    echo "verified $REG_NAME $reg_addr and $EAS_NAME $eas_addr on BaseScan"
     ;;
 
   attest)
@@ -106,5 +122,5 @@ case "${1:-}" in
     echo "revoked in $(jq -r .transactionHash "$OUT/revoke-receipt.json")"
     ;;
 
-  *) die "usage: release.sh deploy|attest|confirm|record|revoke" ;;
+  *) die "usage: release.sh deploy|verify|attest|confirm|record|revoke" ;;
 esac

@@ -1,7 +1,8 @@
 # Releasing, checking and revoking through CodeRoot
 
-Our demo copy of EAS's contracts is released through CodeRoot. CI deploys `SchemaRegistry` and
-`EAS` to Base mainnet and attests each contract's runtime code hash on the EAS predeploy, through
+Our demo copy of EAS's contracts is released through CodeRoot. CI deploys upstream's
+`SchemaRegistry` and `EAS` to Base mainnet as `DemoCopyOfSchemaRegistryNotEAS` and
+`DemoCopyOfEASNotEAS`, verifies their source on BaseScan, and attests each contract's runtime code hash on the EAS predeploy, through
 the CodeRoot index. A consumer reads a contract's code from the chain and checks its hash is live in
 the index before it calls it. A revoke makes the next check refuse that address.
 
@@ -10,21 +11,22 @@ in the CodeRoot queue, and only CodeRoot attests.
 
 ## Adopting it
 
-The release is two added files: [`demo/release.sh`](demo/release.sh) and
-[`.github/workflows/release.yml`](.github/workflows/release.yml). Upstream's contracts and build are
+The release is three added files: [`demo/contracts/DemoCopy.sol`](demo/contracts/DemoCopy.sol),
+[`demo/release.sh`](demo/release.sh) and [`.github/workflows/release.yml`](.github/workflows/release.yml). Upstream's contracts and build are
 unchanged. The workflow runs by hand or on a tag `v*`, in the `base-mainnet` environment:
 
 | step | key in scope | does |
 |---|---|---|
-| deploy | `DEPLOYER_KEY` | builds upstream's sources with Foundry and deploys `SchemaRegistry`, then `EAS` pointing at it |
+| deploy | `DEPLOYER_KEY` | builds upstream's sources with Foundry and deploys `DemoCopyOfSchemaRegistryNotEAS`, then `DemoCopyOfEASNotEAS` pointing at it |
+| verify | `ETHERSCAN_API_KEY` | verifies both sources on BaseScan; a failure stops the release before anything is attested |
 | attest | `ATTESTER_KEY` | one `multiAttest` on the EAS predeploy: each runtime code hash, read from the chain, with the chain id and commit, the contract as recipient, indexed by the CodeRoot index |
 | confirm | none | reads each code hash back from the index as live for the attester |
 | record | none | writes `release.json`: addresses, code hashes, EAS record UIDs |
 
 A second job, holding no key, builds the CodeRoot submission from `release.json`.
 
-To adopt it in another repository: copy both files, create the environment with a deployer and an
-attester key, and set `CODEROOT_ATTESTER` to the attester's address.
+To adopt it in another repository: copy the three files, create the environment with a deployer and an
+attester key and a BaseScan API key, and set `CODEROOT_ATTESTER` to the attester's address.
 
 ## Checking it
 
