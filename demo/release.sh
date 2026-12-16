@@ -32,7 +32,17 @@ chain=$(cast chain-id --rpc-url "$RPC_URL")
 [ "$chain" = "$CHAIN_ID" ] || [ "${ALLOW_LOCAL_FORK:-}" = 1 ] || die "RPC answers chain $chain, not $CHAIN_ID"
 lc() { tr 'A-F' 'a-f'; }
 field() { jq -r "$1" "$OUT/deployment.json"; }
-codehash() { local h; h=$(cast codehash "$1" --rpc-url "$RPC_URL"); [ "$h" != 0xc5d2460186f7233c927e7db2dcc703c0e500b653ca82273b7bfad8045d85a470 ] || die "$1 has no code"; echo "$h"; }
+# A load-balanced RPC can answer from a node behind the one that mined a deploy, so a read is retried
+# until it returns code.
+codehash() {
+  local h i
+  for i in 1 2 3 4 5 6 7 8 9 10; do
+    h=$(cast codehash "$1" --rpc-url "$RPC_URL" 2>/dev/null) || h=
+    [[ "$h" =~ ^0x[0-9a-f]{64}$ ]] && [ "$h" != 0xc5d2460186f7233c927e7db2dcc703c0e500b653ca82273b7bfad8045d85a470 ] && { echo "$h"; return; }
+    [ "$i" = 10 ] || sleep 3
+  done
+  die "$1 has no code"
+}
 
 case "${1:-}" in
   deploy)
@@ -43,9 +53,12 @@ case "${1:-}" in
     eas=$(forge create "$SRC:$EAS_NAME" --rpc-url "$RPC_URL" --private-key "$DEPLOYER_KEY" --broadcast --json --constructor-args "$reg_addr")
     eas_addr=$(jq -r .deployedTo <<<"$eas")
     [ "$(cast call "$eas_addr" 'getSchemaRegistry()(address)' --rpc-url "$RPC_URL" | lc)" = "$(echo "$reg_addr" | lc)" ] || die "EAS does not point at the registry"
+    # Read into variables: a failure inside a command substitution used as an argument would not stop the step.
+    reg_hash=$(codehash "$reg_addr")
+    eas_hash=$(codehash "$eas_addr")
     jq -n --argjson chainId "$chain" --arg deployer "$deployer" \
-      --arg ra "$reg_addr" --arg rh "$(codehash "$reg_addr")" --arg rt "$(jq -r .transactionHash <<<"$reg")" \
-      --arg ea "$eas_addr" --arg eh "$(codehash "$eas_addr")" --arg et "$(jq -r .transactionHash <<<"$eas")" \
+      --arg ra "$reg_addr" --arg rh "$reg_hash" --arg rt "$(jq -r .transactionHash <<<"$reg")" \
+      --arg ea "$eas_addr" --arg eh "$eas_hash" --arg et "$(jq -r .transactionHash <<<"$eas")" \
       '{chainId:$chainId, deployer:$deployer, contracts:[
          {role:"DemoCopyOfSchemaRegistryNotEAS", address:$ra, codeHash:$rh, deployTx:$rt},
          {role:"DemoCopyOfEASNotEAS", address:$ea, codeHash:$eh, deployTx:$et}]}' > "$OUT/deployment.json"
