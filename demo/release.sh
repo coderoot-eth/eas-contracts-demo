@@ -62,8 +62,9 @@ case "${1:-}" in
   verify)
     : "${ETHERSCAN_API_KEY:?ETHERSCAN_API_KEY is required}"
     reg_addr=$(field '.contracts[0].address'); eas_addr=$(field '.contracts[1].address')
-    forge verify-contract "$reg_addr" "$SRC:$REG_NAME" --chain "$CHAIN_ID" --watch
-    forge verify-contract "$eas_addr" "$SRC:$EAS_NAME" --chain "$CHAIN_ID" --watch \
+    # BaseScan queues verifications; wait up to five minutes for each result.
+    forge verify-contract "$reg_addr" "$SRC:$REG_NAME" --chain "$CHAIN_ID" --watch --retries 30 --delay 10
+    forge verify-contract "$eas_addr" "$SRC:$EAS_NAME" --chain "$CHAIN_ID" --watch --retries 30 --delay 10 \
       --constructor-args "$(cast abi-encode 'constructor(address)' "$reg_addr")"
     echo "verified $REG_NAME $reg_addr and $EAS_NAME $eas_addr on BaseScan"
     ;;
