@@ -55,15 +55,15 @@ reads `revoked` and refuses those addresses.
 
 ## Gas
 
-Measured on Base Sepolia for release run
-[45181338767](https://github.com/coderoot-eth/eas-contracts-demo/actions/runs/45181338767):
+Measured on Base mainnet for release run
+[49847549349](https://github.com/coderoot-eth/eas-contracts-demo/actions/runs/49847549349):
 
-| transaction | gas | fee on Base Sepolia |
+| transaction | gas | fee on Base mainnet |
 |---|--:|--:|
-| [deploy `SchemaRegistry`](https://sepolia.basescan.org/tx/0xd5209dba626cd388de530b3b03f1dc5d3d3ac58965b42044e25fccff7c62e38a) | 622,291 | 0.0000037 ETH |
-| [deploy `EAS`](https://sepolia.basescan.org/tx/0x32a091ec016e85d2568633a1a5dc09ee099945efdcfa9703556fab3ff85e5ca5) | 4,078,182 | 0.0000245 ETH |
-| [attest both code hashes](https://sepolia.basescan.org/tx/0xb3b9a6ec1fca085cdd84ea768ae19b61ec4ce3bb4c91394beedd14cba0109a14) (one `multiAttest`, two records) | 683,791 | 0.0000041 ETH |
-| [revoke both](https://sepolia.basescan.org/tx/0xc972f53708c135a68d0291450eb8de4fc2edacacc56eba9c617612bd80ae6b02) (one `multiRevoke`) | 144,772 | 0.0000009 ETH |
+| [deploy `DemoCopyOfSchemaRegistryNotEAS`](https://basescan.org/tx/0xe901f2adc4f23591abdd4516b6c00cd8913b38933d6db1915c1633d9887c1644) | 622,291 | 0.0000041 ETH |
+| [deploy `DemoCopyOfEASNotEAS`](https://basescan.org/tx/0x685ad571ef408b3fa336b1836c4dd7e1c74383feaef50380acc46cec41819b9d) | 4,078,188 | 0.0000255 ETH |
+| [attest both code hashes](https://basescan.org/tx/0x9bdb698b7fdbea6ce80b85d750699d65f4b2ffca43d3d15eee2b0d53c2bf6649) (one `multiAttest`, two records) | 729,757 | 0.0000045 ETH |
+| [revoke both](https://basescan.org/tx/0x8bea914081a4ca7168320d82247269f740b82b0ac821222f244c16c013b95df7) (one `multiRevoke`) | 146,934 | 0.0000009 ETH |
 
-The attest is about 342,000 gas per record. A consumer's check only reads, so it costs nothing.
-Fees on Base mainnet depend on its gas price at the time.
+The attest is about 365,000 gas per record. A consumer's check only reads, so it costs nothing.
+Fees depend on Base's gas price at the time.
